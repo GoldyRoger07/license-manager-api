@@ -1,7 +1,5 @@
 package com.raikiservices.licensemanager.admin;
 
-import com.raikiservices.licensemanager.admin.AdminUser;
-import com.raikiservices.licensemanager.admin.AdminUserRepository;
 
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;

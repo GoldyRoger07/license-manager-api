@@ -2,8 +2,11 @@ package com.raikiservices.licensemanager.catalog;
 
 import com.raikiservices.licensemanager.catalog.dto.*;
 import com.raikiservices.licensemanager.common.crypto.LicenseCryptoService;
+import com.raikiservices.licensemanager.common.dto.PageResponse;
 import com.raikiservices.licensemanager.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,26 +76,51 @@ public class CatalogService {
         planRepository.save(plan);
     }
 
-    @Transactional(readOnly = true)
-    public List<ProductPublicResponse> getPublicCatalog() {
-        return productRepository.findByActiveTrue().stream()
+        @Transactional(readOnly = true)
+    public PageResponse<ProductPublicResponse> searchPublicCatalog(
+            String search,
+            BillingCycle cycle,
+            boolean hasDownload,
+            int page,
+            int size
+    ) {
+        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<ProductPublicResponse> mapped = productRepository
+                .searchPublicProducts(cleanSearch, cycle, hasDownload, pageable)
                 .map(product -> new ProductPublicResponse(
                         product.getId(),
                         product.getCode(),
                         product.getName(),
+                        product.getShortDescription(),
+                        product.getLongDescriptionHtml(),
+                        product.getDownloadUrl(),
                         planRepository.findByProductIdAndActiveTrue(product.getId()).stream()
                                 .map(this::toPlanResponse)
                                 .toList()
-                ))
-                .toList();
+                ));
+
+        return PageResponse.from(mapped);
     }
 
     @Transactional(readOnly = true)
-    public List<ProductAdminResponse> getAdminCatalog() {
-        return productRepository.findAll().stream()
-                .map(this::toAdminResponse)
-                .toList();
+    public PageResponse<ProductAdminResponse> searchAdminCatalog(
+            String search,
+            Boolean active,
+            int page,
+            int size
+    ) {
+        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<ProductAdminResponse> mapped = productRepository
+                .searchAdminProducts(cleanSearch, active, pageable)
+                .map(this::toAdminResponse);
+
+        return PageResponse.from(mapped);
     }
+
 
     // Méthodes exposées aux autres features (subscription, activation)
     public Product getProductById(Long id) {
@@ -118,6 +146,9 @@ public class CatalogService {
                 product.getId(),
                 product.getCode(),
                 product.getName(),
+                product.getShortDescription(),
+                product.getLongDescriptionHtml(),
+                product.getDownloadUrl(),
                 product.getPublicKeyPem(),
                 product.isActive(),
                 product.getCreatedAt(),
@@ -140,4 +171,30 @@ public class CatalogService {
                 plan.isActive()
         );
     }
+
+        @Transactional
+    public ProductAdminResponse updateProductDetails(Long productId, UpdateProductDetailsRequest request) {
+        Product product = getProductById(productId);
+        product.setName(request.name().trim());
+        product.setShortDescription(request.shortDescription());
+        product.setLongDescriptionHtml(request.longDescriptionHtml());
+        product.setDownloadUrl(request.downloadUrl() != null && !request.downloadUrl().isBlank()
+                ? request.downloadUrl().trim()
+                : null);
+        return toAdminResponse(productRepository.save(product));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductPublicResponse getPublicProductByCode(String code) {
+        Product p = getProductByCode(code);
+        if (!p.isActive()) {
+            throw new BusinessException("Ce logiciel n'est plus disponible.", HttpStatus.NOT_FOUND);
+        }
+        return new ProductPublicResponse(
+                p.getId(), p.getCode(), p.getName(),
+                p.getShortDescription(), p.getLongDescriptionHtml(), p.getDownloadUrl(),
+                planRepository.findByProductIdAndActiveTrue(p.getId()).stream().map(this::toPlanResponse).toList()
+        );
+    }
+
 }

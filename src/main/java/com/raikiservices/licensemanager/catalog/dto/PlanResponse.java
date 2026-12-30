@@ -15,5 +15,6 @@ public record PlanResponse(
         int maxDevices,
         int gracePeriodDays,
         String featuresJson,
-        boolean active
+        boolean active,
+        int trialDays
 ) {}

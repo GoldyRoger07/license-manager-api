@@ -5,11 +5,19 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record CreateProductRequest(
-        @NotBlank(message = "Le code produit est obligatoire")
-        @Pattern(regexp = "^[A-Z0-9_]{3,50}$", message = "Utilisez uniquement des majuscules, chiffres et underscores (ex: SECOGROUPE_MGR)")
+        @NotBlank
+        @Pattern(regexp = "^[A-Z0-9_]{3,50}$")
         String code,
 
-        @NotBlank(message = "Le nom du logiciel est obligatoire")
+        @NotBlank
         @Size(max = 150)
-        String name
+        String name,
+
+        @Size(max = 300)
+        String shortDescription,
+
+        String longDescriptionHtml,
+
+        @Size(max = 500)
+        String downloadUrl
 ) {}

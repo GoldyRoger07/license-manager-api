@@ -27,5 +27,8 @@ public record CreatePlanRequest(
         @Min(value = 0)
         int gracePeriodDays,
 
+        @Min(value = 0)
+        int trialDays,
+
         String featuresJson // Optionnel ex: "{\"multiUser\": true}"
 ) {}

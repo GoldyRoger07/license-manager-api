@@ -32,6 +32,15 @@ public class Product {
     @Builder.Default
     private boolean active = true;
 
+    @Column(name = "short_description", length = 300)
+    private String shortDescription;
+
+    @Column(name = "long_description_html", columnDefinition = "LONGTEXT")
+    private String longDescriptionHtml;
+
+    @Column(name = "download_url", length = 500)
+    private String downloadUrl;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;

@@ -7,7 +7,10 @@ public record ProductAdminResponse(
         Long id,
         String code,
         String name,
-        String publicKeyPem, // À copier dans le code source de votre logiciel Windows
+        String shortDescription,
+        String longDescriptionHtml,
+        String downloadUrl,
+        String publicKeyPem,
         boolean active,
         Instant createdAt,
         List<PlanResponse> plans

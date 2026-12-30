@@ -5,6 +5,8 @@ import com.raikiservices.licensemanager.catalog.Plan;
 import com.raikiservices.licensemanager.catalog.Product;
 import com.raikiservices.licensemanager.common.crypto.LicenseCryptoService;
 import com.raikiservices.licensemanager.common.exception.BusinessException;
+import com.raikiservices.licensemanager.subscription.ProductTrialRepository;
+import com.raikiservices.licensemanager.subscription.ProductTrialUsed;
 import com.raikiservices.licensemanager.subscription.Subscription;
 import com.raikiservices.licensemanager.subscription.SubscriptionService;
 import com.raikiservices.licensemanager.subscription.SubscriptionStatus;
@@ -24,7 +26,7 @@ public class LicenseActivationService {
     private final ActivationRepository activationRepository;
     private final SubscriptionService subscriptionService;
     private final LicenseCryptoService cryptoService;
-
+    private final ProductTrialRepository trialRepository;
     /**
      * Appelé directement par le logiciel Windows (en ligne) pour activer ou renouveler son jeton.
      */
@@ -88,6 +90,15 @@ public class LicenseActivationService {
         Plan plan = sub.getPlan();
         Product product = plan.getProduct();
 
+        if (sub.isTrial()) {
+            if (trialRepository.existsByProductIdAndMachineFingerprint(product.getId(), fingerprint)) {
+                throw new BusinessException("Cet ordinateur a déjà bénéficié d'une période d'essai gratuite pour ce logiciel.", HttpStatus.CONFLICT);
+            }
+            trialRepository.save(ProductTrialUsed.builder()
+                    .productId(product.getId())
+                    .machineFingerprint(fingerprint)
+                    .build());
+        }
         // Vérification ou enregistrement de la machine Windows
         Activation activation = activationRepository
                 .findBySubscriptionIdAndMachineFingerprint(sub.getId(), fingerprint)
@@ -106,9 +117,9 @@ public class LicenseActivationService {
                             .build();
                 });
 
-        // Calcul de la fin du bail : Fin de période payée + Jours de grâce hors ligne
-        Instant leaseValidUntil = sub.getCurrentPeriodEnd()
-                .plus(plan.getGracePeriodDays(), ChronoUnit.DAYS);
+        // Pas de jours de grâce supplémentaires durant un essai gratuit
+        int extraGraceDays = sub.isTrial() ? 0 : plan.getGracePeriodDays();
+        Instant leaseValidUntil = sub.getCurrentPeriodEnd().plus(extraGraceDays, ChronoUnit.DAYS);
 
         if (deviceName != null && !deviceName.isBlank()) {
             activation.setDeviceName(deviceName.trim());
@@ -140,8 +151,8 @@ public class LicenseActivationService {
     }
 
     private void validateSubscriptionEligibility(Subscription sub) {
-        if (sub.getStatus() == SubscriptionStatus.PENDING_PAYMENT) {
-            throw new BusinessException("Abonnement en attente de validation de paiement.", HttpStatus.PAYMENT_REQUIRED);
+        if (sub.getStatus() != SubscriptionStatus.ACTIVE && sub.getStatus() != SubscriptionStatus.TRIALING) {
+            throw new BusinessException("Abonnement inactif ou en attente de paiement.", HttpStatus.PAYMENT_REQUIRED);
         }
         if (sub.getStatus() == SubscriptionStatus.CANCELED || sub.getStatus() == SubscriptionStatus.EXPIRED) {
             throw new BusinessException("Abonnement suspendu ou expiré.", HttpStatus.FORBIDDEN);

@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -24,22 +26,39 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final UserService userService;
     private final CatalogService catalogService;
+    private final ProductTrialRepository trialRepository;
 
     @Transactional
     public SubscriptionResponse createSubscription(Long userId, Long planId) {
         User user = userService.getById(userId);
         Plan plan = catalogService.getPlanById(planId);
 
+        Long productId = plan.getProduct().getId();
+        boolean eligibleForTrial = plan.getTrialDays() > 0
+                && !trialRepository.existsByProductIdAndUserId(productId, userId);
+
         if (!plan.isActive() || !plan.getProduct().isActive()) {
             throw new BusinessException("Ce plan d'abonnement n'est plus disponible.");
         }
+
+        Instant now = Instant.now();
 
         Subscription sub = Subscription.builder()
                 .user(user)
                 .plan(plan)
                 .licenseKey(generateReadableLicenseKey())
-                .status(SubscriptionStatus.PENDING_PAYMENT)
+                .isTrial(eligibleForTrial)
+                .status(eligibleForTrial ? SubscriptionStatus.TRIALING : SubscriptionStatus.PENDING_PAYMENT)
+                .currentPeriodStart(eligibleForTrial ? now : null)
+                .currentPeriodEnd(eligibleForTrial ? now.plus(plan.getTrialDays(), ChronoUnit.DAYS) : null)
                 .build();
+
+                if (eligibleForTrial) {
+                    trialRepository.save(ProductTrialUsed.builder()
+                            .productId(productId)
+                            .userId(userId)
+                            .build());
+                }
 
         return toResponse(subscriptionRepository.save(sub));
     }

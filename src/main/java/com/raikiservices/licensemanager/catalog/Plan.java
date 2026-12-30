@@ -41,6 +41,9 @@ public class Plan {
     @Builder.Default
     private int gracePeriodDays = 5;
 
+    @Column(name = "trial_days", nullable = false)
+    private int trialDays = 0;
+
     @Column(name = "features_json", columnDefinition = "JSON")
     private String featuresJson;
 

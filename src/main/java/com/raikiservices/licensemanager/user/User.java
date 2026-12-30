@@ -32,6 +32,11 @@ public class User {
     @Column(nullable = false)
     private Role role;
 
+    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    private boolean emailVerified = false;
+
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;

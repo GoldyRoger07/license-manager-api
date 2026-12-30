@@ -43,4 +43,9 @@ public class Subscription {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
+
+    @Column(name = "is_trial", nullable = false)
+    @Builder.Default
+    private boolean isTrial = false;
+
 }
